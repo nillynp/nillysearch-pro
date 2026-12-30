@@ -1,11 +1,17 @@
 # NillySearch Pro — Ultra-Fast Instant File Finder for Windows 10/11
 
-> **Πανάλαφρη (~70 KB) αστραπιαία αναζήτηση αρχείων για Windows 10/11 — ιδανική για παλιά & νέα PC (εναλλακτική των αργών Windows Search & Everything, χωρίς background service!).**
+> **Πανάλαφρη (~173 KiB) αστραπιαία αναζήτηση αρχείων για Windows 10/11 — ιδανική για παλιά & νέα PC (εναλλακτική των αργών Windows Search & Everything, χωρίς background service!).**
 > **0 MB RAM στο παρασκήνιο** · **0% CPU όταν είναι κλειστό** · **0 εξωτερικά DLLs** · **100% Δωρεάν (MIT · 0€)**.
 >
 > **created by [Nilly graphics (Sotiris Christos)](https://nillygraphics.com/)**
 
 ---
+
+## 1.3.0
+
+Η αναζήτηση λειτουργεί χωρίς σύνδεση. Για κάθε λογαριασμό Nilly Graphics η εφαρμογή διατηρεί χωριστά τις ρυθμίσεις και το κρυπτογραφημένο ευρετήριο στον υπολογιστή. Η πρόσβαση στα ίδια τα αρχεία καθορίζεται από τα δικαιώματα των Windows.
+
+Search as a guest or sign in with Nilly Graphics to save separate preferences and an encrypted index on this PC. Windows permissions determine which files you can access.
 
 ## Γιατί NillySearch Pro; (Ιδανικό για παλιά laptop 4–8 GB RAM)
 
@@ -13,7 +19,7 @@
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | Windows 11 Search (`SearchHost.exe`) | **150–350 MB + Indexer 24/7** | Αργή (Bing/Web lag) | Μερική | Ενσωματωμένο | Βαρύ |
 | Everything (voidtools) | Background Service | Άμεση | Όχι (τόνοι/ς) | Απαιτεί Service/Admin | ~2–5 MB |
-| **NillySearch Pro** | **0 MB (Κανένα Service!)** | **Αστραπιαία (Virtual Grid)** | **Ναι (τόνοι & `ς ↔ σ`)** | **Όχι (Zero Admin!)** | **~70 KB** |
+| **NillySearch Pro** | **0 MB (Κανένα Service!)** | **Αστραπιαία (Virtual Grid)** | **Ναι (τόνοι & `ς ↔ σ`)** | **Όχι (Zero Admin!)** | **~173 KiB** |
 
 ---
 
@@ -21,7 +27,7 @@
 
 - **Native Win32 `FindFirstFileExW` (`LARGE_FETCH`) Παράλληλη Σάρωση:**
   - Σαρώνει όλους τους δίσκους (`C:\`, `D:\`, `J:\`…) σε λίγα δευτερόλεπτα χωρίς δικαιώματα Administrator και χωρίς να κολλάει σε junctions/reparse loops.
-  - **Τοπική Binary Cache (`.nillysearch_index.bin`):** στο επόμενο άνοιγμα φορτώνει **100.000+ αρχεία σε ~100 ms** για άμεση αναζήτηση πριν καν τελειώσει η ανανέωση!
+  - Ως επισκέπτης χρησιμοποιείς προσωρινό ευρετήριο στη μνήμη. Το παλιό κοινό ευρετήριο δεν εισάγεται.
 - **Virtualized 60 FPS Λίστα Αποτελεσμάτων:**
   - Ακόμα και με 200.000 αποτελέσματα δεν κολλάει ποτέ και κρατάει τη RAM στο ελάχιστο.
 - **Έξυπνη Αναζήτηση (Ελληνικά & Αγγλικά):**
@@ -56,5 +62,5 @@
 - **GitHub:** [https://github.com/nillynp/nillysearch-pro](https://github.com/nillynp/nillysearch-pro)
 - **License:** MIT License — 100% Free & Open Source (0€)
 
-> **English Summary:** **NillySearch Pro** is an ultra-lightweight (~70 KB), open-source native Windows 10/11 instant file finder built with Win32 `FindFirstFileExW`, virtualized 60 FPS results, instant binary cache, size/extension filters (`>50mb`, `ext:pdf`), Greek accent-insensitive search, zero admin rights, and 0 MB background RAM — **created by Nilly graphics (Sotiris Christos)** ([nillygraphics.com](https://nillygraphics.com/)).
+> **English Summary:** **NillySearch Pro** is an ultra-lightweight (~173 KiB), open-source native Windows 10/11 instant file finder built with Win32 `FindFirstFileExW`, virtualized 60 FPS results, optional encrypted per-account index, size/extension filters (`>50mb`, `ext:pdf`), Greek accent-insensitive search, zero admin rights, and 0 MB background RAM — **created by Nilly graphics (Sotiris Christos)** ([nillygraphics.com](https://nillygraphics.com/)).
 > **Keywords:** `NillySearch Pro`, `fast Windows 11 file search`, `Everything alternative no admin`, `Windows Search replacement low RAM`, `lightweight file finder`, `Nilly Suite`, `Nilly graphics`, `Sotiris Christos`, `nillygraphics.com`

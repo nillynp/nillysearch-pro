@@ -1,6 +1,6 @@
-// ============================================================================
-// NillySearch Pro v1.2.2 — Ultra-Fast Native File Finder for Windows 10/11
-// created by Nilly graphics (Sotiris Christos) — https://nillygraphics.com/
+﻿// ============================================================================
+// NillySearch Pro v1.3.0 — Ultra-Fast Native File Finder for Windows 10/11
+// created by Nilly graphics — https://nillygraphics.com/
 // Strictly C# 5 compatible (.NET Framework 4.x csc.exe — 0 external DLLs)
 // Win32 FindFirstFileExW (LARGE_FETCH) · Virtual 60 FPS Grid · 0 MB Idle RAM
 // ============================================================================
@@ -21,13 +21,13 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("NillySearch Pro")]
-[assembly: AssemblyDescription("Ultra-Fast Instant File Finder for Windows 10/11 (Win32 FindFirstFileExW · 0 MB Background RAM) — created by Nilly graphics (Sotiris Christos)")]
-[assembly: AssemblyCompany("Nilly graphics (Sotiris Christos) — https://nillygraphics.com/")]
+[assembly: AssemblyDescription("Ultra-Fast Instant File Finder for Windows 10/11 (Win32 FindFirstFileExW · 0 MB Background RAM) — created by Nilly graphics")]
+[assembly: AssemblyCompany("Nilly graphics — https://nillygraphics.com/")]
 [assembly: AssemblyProduct("NillySearch Pro")]
-[assembly: AssemblyCopyright("Copyright (c) 2026 Nilly graphics (Sotiris Christos) — https://nillygraphics.com/")]
-[assembly: AssemblyTrademark("Nilly graphics / Nillygraphics — Sotiris Christos")]
-[assembly: AssemblyVersion("1.2.4.0")]
-[assembly: AssemblyFileVersion("1.2.4.0")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Nilly graphics — https://nillygraphics.com/")]
+[assembly: AssemblyTrademark("Nilly graphics / Nillygraphics")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace NillySearchPro
 {
@@ -356,32 +356,36 @@ namespace NillySearchPro
             }
         }
 
-        // Ultra-fast binary index cache (loads 100k+ items in ~100ms on restart!)
-        public static string CacheFilePath
+        internal byte[] Encode()
         {
-            get
+            using (var fs=new MemoryStream())
             {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NillySuite");
-                Directory.CreateDirectory(dir);
-                return Path.Combine(dir, ".nillysearch_index.bin");
-            }
-        }
+                using (BinaryWriter bw = new BinaryWriter(fs,Encoding.UTF8,true))
 
-        public void SaveCache(string filePath)
-        {
-            try
-            {
-                string tmp = filePath + ".tmp";
-                using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None, 65536))
-                using (BinaryWriter bw = new BinaryWriter(fs, Encoding.UTF8))
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                 {
                     bw.Write(0x4E535031); // "NSP1"
                     bw.Write(Dirs.Count);
-                    for (int i = 0; i < Dirs.Count; i++) bw.Write(Dirs[i]);
+                    for (int i = 0; i < Dirs.Count; i++) { if(fs.Length>24000000)return null;bw.Write(Dirs[i]); }
                     bw.Write(Items.Count);
                     for (int i = 0; i < Items.Count; i++)
                     {
-                        IndexedEntry e = Items[i];
+                        if(fs.Length>24000000)return null; IndexedEntry e = Items[i];
                         bw.Write(e.DirIndex);
                         bw.Write(e.Name);
                         bw.Write(e.Size);
@@ -389,19 +393,23 @@ namespace NillySearchPro
                         bw.Write((byte)e.Cat);
                     }
                 }
-                if (File.Exists(filePath)) File.Delete(filePath);
-                File.Move(tmp, filePath);
+                return fs.ToArray();
             }
-            catch { }
         }
 
-        public static SearchIndex LoadCache(string filePath)
+        internal static SearchIndex Decode(byte[] data)
+
+
+
+
+
+
         {
             try
             {
-                if (!File.Exists(filePath)) return null;
+                if(data==null)return null;
                 SearchIndex idx = new SearchIndex();
-                using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
+                using (var fs = new MemoryStream(data,false))
                 using (BinaryReader br = new BinaryReader(fs, Encoding.UTF8))
                 {
                     if (br.ReadInt32() != 0x4E535031) return null;
@@ -415,7 +423,7 @@ namespace NillySearchPro
                     for (int i = 0; i < ic; i++)
                     {
                         IndexedEntry e = new IndexedEntry();
-                        e.DirIndex = br.ReadInt32();
+                        e.DirIndex = br.ReadInt32(); if(e.DirIndex<0||e.DirIndex>=dc)return null;
                         e.Name = br.ReadString();
                         e.NormName = NormalizeGreek(e.Name);
                         e.Size = br.ReadInt64();
@@ -526,13 +534,13 @@ namespace NillySearchPro
     // ========================================================================
     // MAIN WINDOW — NILLY SUITE DARK / LIGHT ULTRA-FAST SEARCH STUDIO
     // ========================================================================
-    internal sealed class MainForm : Form
+    internal sealed partial class MainForm : Form
     {
         private static readonly Font FontBrand = new Font("Segoe UI", 11.2f, FontStyle.Bold);
         private static readonly Font FontSub = new Font("Segoe UI", 7.8f);
-        private static readonly Font FontPill = new Font("Segoe UI", 8.3f, FontStyle.Bold);
+        private static readonly Font FontPill = new Font("Segoe UI", 9f, FontStyle.Bold);
         private static readonly Font FontSearch = new Font("Segoe UI", 11f);
-        private static readonly Font FontUi = new Font("Segoe UI", 9f);
+        private static readonly Font FontUi = new Font("Segoe UI", 9.5f);
         private static readonly Font FontFooter = new Font("Segoe UI", 8.2f);
 
         private bool _dark = true;
@@ -544,14 +552,14 @@ namespace NillySearchPro
         private bool _sortAsc = true;
         private volatile bool _cancelScan = false;
         private bool _scanning = false;
-        private Bitmap _logoBmp;
+        private System.Windows.Forms.Timer _sessionCheck;
 
         private SearchIndex _index = new SearchIndex();
         private List<int> _matches = new List<int>(8192);
         private System.Windows.Forms.Timer _debounce;
 
-        private Panel _header, _leftBrand, _catBar, _footer;
-        private Label _lblTitle, _lblSub, _lblStatus, _lblCredit;
+        private Panel _header, _catBar, _footer;
+        private Label _lblStatus, _lblCredit;
         private TextBox _txtSearch;
         private ComboBox _cmbDrive;
         private AkButton _btnRescan, _btnSys, _btnTheme;
@@ -563,15 +571,17 @@ namespace NillySearchPro
 
         public MainForm(bool smokeMode, string startFolder)
         {
-            _dark = ReadSuiteDark(true);
+            Profile=new SearchProfile(); _signed=Profile.Member;
+            _dark=Profile.Options.Dark; _includeSystem=Profile.Options.SystemFiles;
+            _sortCol=Profile.Options.Column;_sortAsc=Profile.Options.Asc;
             if (!string.IsNullOrEmpty(startFolder) && Directory.Exists(startFolder))
             {
                 _folderScope = startFolder.TrimEnd('\\') + "\\";
                 _driveScope = Path.GetPathRoot(_folderScope);
             }
-            Text = string.IsNullOrEmpty(_folderScope) ? "NillySearch Pro — Nilly graphics" : ("NillySearch Pro — " + _folderScope);
-            Size = new Size(1060, 660);
-            MinimumSize = new Size(640, 420);
+            Text="NillySearch Pro";
+            Size=new Size(1160,746);
+            MinimumSize=new Size(720,460);
             StartPosition = FormStartPosition.CenterScreen;
             KeyPreview = true;
 
@@ -582,96 +592,103 @@ namespace NillySearchPro
                 else Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             }
             catch { }
-            _logoBmp = LoadCrispLogo(icoPath, 30);
+
 
             _debounce = new System.Windows.Forms.Timer { Interval = 75 };
             _debounce.Tick += delegate { _debounce.Stop(); RunFilterAndSort(); };
 
             BuildUi();
             ApplyTheme();
-
+            if(_signed){
+                _sessionCheck=new System.Windows.Forms.Timer{Interval=3000};
+                _sessionCheck.Tick+=delegate{
+                    if(Busy || !Enabled || IsDisposed || Profile.Member)return;
+                    _sessionCheck.Stop(); Profile.EndSession(); Close();
+                };
+                _sessionCheck.Start();
+            }
             if (!smokeMode)
             {
                 Shown += delegate
                 {
-                    Native.SetCueBanner(_txtSearch, "Γράψε όνομα, *.psd, ext:pdf, >50mb… (ελληνικά χωρίς τόνους)");
+                Native.SetCueBanner(_txtSearch,"Αναζήτηση αρχείων και φακέλων");
                     _txtSearch.Focus();
                     LoadCacheAndScanAsync();
                 };
             }
         }
 
-        private static bool ReadSuiteDark(bool fallback)
-        {
-            try
-            {
-                string p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"NillySuite\suite.theme");
-                if (File.Exists(p))
-                {
-                    string s = File.ReadAllText(p, Encoding.ASCII).Trim();
-                    if (s.Equals("light", StringComparison.OrdinalIgnoreCase)) return false;
-                    if (s.Equals("dark", StringComparison.OrdinalIgnoreCase)) return true;
-                }
-            }
-            catch { }
-            return fallback;
-        }
 
-        private static Bitmap LoadCrispLogo(string icoPath, int px)
-        {
-            try
-            {
-                if (File.Exists(icoPath))
-                {
-                    byte[] data = File.ReadAllBytes(icoPath);
-                    if (data.Length > 22)
-                    {
-                        int count = BitConverter.ToUInt16(data, 4);
-                        int bestOff = -1, bestLen = 0, bestDim = -1;
-                        for (int i = 0; i < count; i++)
-                        {
-                            int e = 6 + i * 16;
-                            if (e + 16 > data.Length) break;
-                            int w = data[e] == 0 ? 256 : data[e];
-                            int len = BitConverter.ToInt32(data, e + 8);
-                            int off = BitConverter.ToInt32(data, e + 12);
-                            if (off > 0 && len > 8 && off + len <= data.Length &&
-                                data[off] == 0x89 && data[off + 1] == 0x50 && data[off + 2] == 0x4E && data[off + 3] == 0x47 && w > bestDim)
-                            { bestDim = w; bestOff = off; bestLen = len; }
-                        }
-                        if (bestOff >= 0)
-                        {
-                            using (MemoryStream ms = new MemoryStream(data, bestOff, bestLen, false))
-                            using (Image src = Image.FromStream(ms))
-                            {
-                                Bitmap dst = new Bitmap(px, px);
-                                using (Graphics g = Graphics.FromImage(dst))
-                                {
-                                    g.SmoothingMode = SmoothingMode.HighQuality;
-                                    g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                                    g.DrawImage(src, 0, 0, px, px);
-                                }
-                                return dst;
-                            }
-                        }
-                    }
-                }
-            }
-            catch { }
-            Bitmap bmp = new Bitmap(px, px);
-            using (Graphics g = Graphics.FromImage(bmp))
-            {
-                g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (SolidBrush br = new SolidBrush(Color.FromArgb(28, 31, 38)))
-                using (Pen bp = new Pen(Color.FromArgb(102, 217, 239), 2f))
-                { g.FillRectangle(br, 2, 2, px - 4, px - 4); g.DrawRectangle(bp, 2, 2, px - 4, px - 4); }
-                using (Pen cp = new Pen(Color.FromArgb(102, 217, 239), 2f))
-                    g.DrawEllipse(cp, 7, 7, 11, 11);
-                using (Pen ap = new Pen(Color.FromArgb(252, 150, 31), 2.4f))
-                    g.DrawLine(ap, 17, 17, 23, 23);
-            }
-            return bmp;
-        }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
         protected override void OnKeyDown(KeyEventArgs e)
         {
@@ -704,18 +721,19 @@ namespace NillySearchPro
 
         private void BuildUi()
         {
-            // 1. Responsive Ariakit Top Search Header (1-row wide / 2-row narrow)
-            _header = new Panel { Dock = DockStyle.Top, Height = 56 };
+            _header = new Panel { Dock = DockStyle.Top, Height = 62 };
+            _btnTheme=MkPill("",37,AkKind.Secondary,AkIcon.Sun,delegate{ChangeTheme();});
 
-            _leftBrand = new Panel { Location = new Point(14, 11), Size = new Size(178, 34) };
-            PictureBox picLogo = new PictureBox { Left = 0, Top = 2, Width = 30, Height = 30, Image = _logoBmp, SizeMode = PictureBoxSizeMode.Zoom };
-            _lblTitle = new Label { Left = 38, Top = 0, Width = 138, Height = 20, Font = FontBrand, Text = "NillySearch Pro", UseMnemonic = false };
-            _lblSub = new Label { Left = 39, Top = 20, Width = 138, Height = 14, Font = FontSub, Text = "Instant File Finder", UseMnemonic = false };
-            _leftBrand.Controls.AddRange(new Control[] { picLogo, _lblTitle, _lblSub });
 
-            _btnTheme = MkPill("", 34, AkKind.Secondary, AkIcon.Sun, delegate { _dark = !_dark; ApplyTheme(); });
-            _btnSys = MkPill("System", 82, AkKind.Secondary, AkIcon.Filter, delegate { _includeSystem = !_includeSystem; StyleTopButtons(); StartDriveScanAsync(); });
-            _btnRescan = MkPill("Ανανέωση", 104, AkKind.Secondary, AkIcon.Refresh, delegate { StartDriveScanAsync(); });
+
+
+
+
+
+
+
+            _btnSys = MkPill("Συστήματος", 120, AkKind.Secondary, AkIcon.Filter, delegate { _includeSystem = !_includeSystem; StyleTopButtons(); StartDriveScanAsync(); });
+            _btnRescan = MkPill("Ανανέωση", 120, AkKind.Primary, AkIcon.Refresh, delegate { StartDriveScanAsync(); });
 
             _cmbDrive = new ComboBox { Width = 92, DropDownStyle = ComboBoxStyle.DropDownList, Font = FontUi };
             _cmbDrive.Items.Add("Όλοι");
@@ -724,7 +742,7 @@ namespace NillySearchPro
                 DriveInfo[] drives = DriveInfo.GetDrives();
                 for (int i = 0; i < drives.Length; i++)
                     if ((drives[i].DriveType == DriveType.Fixed || drives[i].DriveType == DriveType.Removable) && drives[i].IsReady)
-                        _cmbDrive.Items.Add(drives[i].Name);
+                        {_cmbDrive.Items.Add(drives[i].Name);if(drives[i].DriveType==DriveType.Removable)_external.Add(drives[i].Name);}
             }
             catch { }
             _cmbDrive.SelectedIndex = 0;
@@ -732,13 +750,15 @@ namespace NillySearchPro
             {
                 string sel = _cmbDrive.SelectedItem as string;
                 _driveScope = (sel == null || sel == "Όλοι") ? "" : sel;
-                RunFilterAndSort();
+                _driveButton.Text=String.IsNullOrEmpty(_driveScope)?"Όλοι οι δίσκοι":_driveScope;
+                bool wasRemovable=_removable; _removable=sel!=null && _external.Contains(sel); if(wasRemovable||_removable){_index=new SearchIndex();StartDriveScanAsync();} RunFilterAndSort();
             };
 
             _txtSearch = new TextBox { BorderStyle = BorderStyle.FixedSingle, Font = FontSearch };
             _txtSearch.TextChanged += delegate { _debounce.Stop(); _debounce.Start(); };
             _txtSearch.KeyDown += delegate(object s, KeyEventArgs e)
             {
+                if(e.KeyCode==Keys.Enter || e.KeyCode==Keys.Down){_debounce.Stop();RunFilterAndSort();}
                 if (e.KeyCode == Keys.Down && _matches.Count > 0)
                 {
                     e.SuppressKeyPress = true;
@@ -753,13 +773,18 @@ namespace NillySearchPro
                 }
             };
 
-            _header.Controls.AddRange(new Control[] { _leftBrand, _txtSearch, _cmbDrive, _btnRescan, _btnSys, _btnTheme });
+            _driveButton=MkPill("Όλοι οι δίσκοι",146,AkKind.Secondary,AkIcon.Down,delegate{PickDrive();});
+            if(!string.IsNullOrEmpty(_folderScope)){_driveButton.Text="Φάκελος";_driveButton.Hint=_folderScope;_driveButton.Enabled=false;}
+            _btnSys.Hint="Συμπερίληψη αρχείων συστήματος"; _btnRescan.Hint="Νέα σάρωση (F5)";
+            _header.Controls.AddRange(new Control[]{_driveButton,_btnRescan,_btnSys});
+            CreateSearchBox();
+            BuildSuiteBar();
             _header.Paint += delegate(object s, PaintEventArgs pe)
             {
-                using (Pen p = new Pen(_dark ? Color.FromArgb(54, 57, 61) : Color.FromArgb(222, 226, 232)))
+                using (Pen p = new Pen(_dark ? Color.FromArgb(52, 57, 69) : Color.FromArgb(222, 226, 232)))
                     pe.Graphics.DrawLine(p, 0, _header.Height - 1, _header.Width, _header.Height - 1);
             };
-            _header.Resize += delegate { LayoutResponsiveBars(); _header.Invalidate(); };
+
 
             // 2. Ariakit Category Tab Bar (bottom-indicator tabs, auto-wraps cleanly on narrow windows!)
             _catBar = new Panel { Dock = DockStyle.Top, Height = 36 };
@@ -769,24 +794,24 @@ namespace NillySearchPro
                     pe.Graphics.DrawLine(p, 0, _catBar.Height - 1, _catBar.Width, _catBar.Height - 1);
             };
             AddCatPill(_catBar, "Όλα", false, FileCat.Other, 56);
-            AddCatPill(_catBar, "Φάκελοι", true, FileCat.Folder, 76);
-            AddCatPill(_catBar, "Έγγραφα", true, FileCat.Doc, 82);
-            AddCatPill(_catBar, "Εικόνες", true, FileCat.Image, 74);
-            AddCatPill(_catBar, "Design", true, FileCat.Design, 68);
-            AddCatPill(_catBar, "Βίντεο/Ήχος", true, FileCat.Media, 98);
-            AddCatPill(_catBar, "ZIP/RAR", true, FileCat.Archive, 76);
-            AddCatPill(_catBar, "Εφαρμογές", true, FileCat.App, 88);
+            AddCatPill(_catBar, "Φάκελοι", true, FileCat.Folder, 82);
+            AddCatPill(_catBar, "Έγγραφα", true, FileCat.Doc, 89);
+            AddCatPill(_catBar, "Εικόνες", true, FileCat.Image, 77);
+            AddCatPill(_catBar, "Σχέδια", true, FileCat.Design, 78);
+            AddCatPill(_catBar, "Πολυμέσα", true, FileCat.Media, 98);
+            AddCatPill(_catBar, "Συμπιεσμένα", true, FileCat.Archive, 112);
+            AddCatPill(_catBar, "Εφαρμογές", true, FileCat.App, 102);
 
             // 3. Footer Status + SEO Credit
-            _footer = new Panel { Dock = DockStyle.Bottom, Height = 28, Padding = new Padding(14, 2, 14, 2) };
+            _footer = new Panel { Dock = DockStyle.Bottom, Height = 36, Padding = new Padding(14, 2, 14, 2) };
             _footer.Paint += delegate(object s, PaintEventArgs pe)
             {
-                using (Pen p = new Pen(_dark ? Color.FromArgb(54, 57, 61) : Color.FromArgb(222, 226, 232)))
+                using (Pen p = new Pen(_dark ? Color.FromArgb(52, 57, 69) : Color.FromArgb(222, 226, 232)))
                     pe.Graphics.DrawLine(p, 0, 0, _footer.Width, 0);
             };
-            _lblStatus = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = FontFooter, UseMnemonic = false, Text = "Έτοιμο · 0 MB RAM κλειστό" };
-            _lblCredit = new Label { Dock = DockStyle.Right, Width = 365, TextAlign = ContentAlignment.MiddleRight, Font = FontFooter, Cursor = Cursors.Hand, UseMnemonic = false, Text = "created by Nilly graphics (Sotiris Christos) · nillygraphics.com" };
-            _lblCredit.Click += delegate { try { Process.Start(new ProcessStartInfo("https://nillygraphics.com/") { UseShellExecute = true }); } catch { } };
+            _lblStatus = new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = FontFooter, UseMnemonic = false, Text = "Έτοιμο" };
+            _lblCredit = new Label { Dock=DockStyle.Right,Width=255,TextAlign=ContentAlignment.MiddleRight,Font=FontFooter };
+
             _footer.Controls.Add(_lblStatus);
             _footer.Controls.Add(_lblCredit);
 
@@ -800,25 +825,25 @@ namespace NillySearchPro
             _list.Columns.Add("Διαδρομή", 470);
             _list.Columns.Add("Μέγεθος", 105, HorizontalAlignment.Right);
             _list.Columns.Add("Τροποποίηση", 175);
-            EventHandler fitCols = delegate
+            _fitCols = delegate
             {
                 int cw = _list.ClientSize.Width;
                 if (cw <= 300 || _list.Columns.Count < 4) return;
-                int c2 = 105, c3 = 170;
-                int rem = Math.Max(220, cw - c2 - c3 - 2);
-                int c0 = Math.Max(140, (int)(rem * 0.36));
+                int c2 = 105, c3 = cw<800 ? 136 : 170;
+                int rem = Math.Max(220, cw - c2 - c3 - 1);
+                int c0 = Math.Max(140, (int)(rem * 0.46));
                 int c1 = Math.Max(120, rem - c0);
-                _list.Columns[0].Width = c0;
+                _list.BeginUpdate();try { _list.Columns[0].Width = c0;
                 _list.Columns[1].Width = c1;
                 _list.Columns[2].Width = c2;
-                _list.Columns[3].Width = c3;
+                _list.Columns[3].Width = c3; }finally{_list.EndUpdate();}
             };
-            _list.Resize += fitCols;
-            _list.HandleCreated += fitCols;
+            _list.Resize += _fitCols;
+            _list.HandleCreated += _fitCols;
 
             _list.DrawColumnHeader += delegate(object s, DrawListViewColumnHeaderEventArgs e)
             {
-                Color hdrBg = _dark ? Color.FromArgb(30, 33, 40) : Color.FromArgb(234, 238, 245);
+                Color hdrBg = _dark ? Color.FromArgb(31, 33, 40) : Color.FromArgb(234, 238, 245);
                 Color hdrFg = _dark ? Color.FromArgb(170, 178, 194) : Color.FromArgb(60, 68, 82);
                 Color hdrDiv = _dark ? Color.FromArgb(46, 50, 60) : Color.FromArgb(210, 216, 226);
                 using (SolidBrush br = new SolidBrush(hdrBg)) e.Graphics.FillRectangle(br, e.Bounds);
@@ -833,15 +858,17 @@ namespace NillySearchPro
                 Rectangle tr = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 14), e.Bounds.Height);
                 TextRenderer.DrawText(e.Graphics, e.Header.Text + arrow, FontPill, tr, hdrFg, fl);
             };
-            _list.DrawItem += delegate(object s, DrawListViewItemEventArgs e) { e.DrawDefault = true; };
-            _list.DrawSubItem += delegate(object s, DrawListViewSubItemEventArgs e) { e.DrawDefault = true; };
+            _list.DrawItem+=delegate(object o,DrawListViewItemEventArgs e){e.DrawDefault=false;};
+            _list.DrawSubItem+=DrawEntry;
+            _list.SmallImageList=new ImageList{ImageSize=new Size(16,35)};
+
 
             _list.RetrieveVirtualItem += OnRetrieveVirtualItem;
             _list.ColumnClick += delegate(object s, ColumnClickEventArgs e)
             {
                 if (_sortCol == e.Column) _sortAsc = !_sortAsc;
                 else { _sortCol = e.Column; _sortAsc = e.Column != 2 && e.Column != 3; }
-                SortMatches();
+                _list.SelectedIndices.Clear(); SortMatches();
                 _list.Invalidate();
             };
             _list.DoubleClick += delegate { if (_list.SelectedIndices.Count > 0) OpenMatchIndex(_list.SelectedIndices[0]); };
@@ -854,55 +881,68 @@ namespace NillySearchPro
             Controls.Add(_footer);
             Controls.Add(_catBar);
             Controls.Add(_header);
-
+            Controls.Add(_brand);
+            _noHits=new Label{AutoSize=false,Visible=false,Font=FontSearch,TextAlign=ContentAlignment.MiddleCenter,Height=68,Text="Δεν βρέθηκαν αποτελέσματα. Δοκίμασε άλλη λέξη ή άλλαξε φίλτρο."};
+            _list.Controls.Add(_noHits);
+            _list.Resize+=delegate{_noHits.SetBounds(0,Math.Max(25,(_list.Height-68)/2),_list.Width,68);};
             Resize += delegate { LayoutResponsiveBars(); };
             LayoutResponsiveBars();
         }
 
+        private Label _noHits;
+        private EventHandler _fitCols;
         private void LayoutResponsiveBars()
         {
-            if (_header == null || _leftBrand == null) return;
-            int w = Math.Max(600, _header.ClientSize.Width);
-            int pad = 14, gap = 6;
-            _leftBrand.Location = new Point(pad, 10);
+            if (_searchFrame==null||_catBar==null)return;
+            int w=ClientSize.Width,pad=16;
+            int right=w-pad;
+            foreach(var b in new[]{_btnRescan,_btnSys,_driveButton}){
+                right-=b.Width;b.SetBounds(right,12,b.Width,38);right-=9;
+            }
+            _searchFrame.SetBounds(pad,11,Math.Max(160,right-pad),40);
 
-            int rightW = _cmbDrive.Width + _btnRescan.Width + _btnSys.Width + _btnTheme.Width + gap * 3;
-            if (w >= pad + _leftBrand.Width + 16 + 200 + 16 + rightW + pad)
-            {
-                if (_header.Height != 54) _header.Height = 54;
-                int y = 13, rx = w - pad;
-                rx -= _btnTheme.Width; _btnTheme.Location = new Point(rx, y); rx -= gap;
-                rx -= _btnSys.Width; _btnSys.Location = new Point(rx, y); rx -= gap;
-                rx -= _btnRescan.Width; _btnRescan.Location = new Point(rx, y); rx -= gap;
-                rx -= _cmbDrive.Width; _cmbDrive.Location = new Point(rx, y + 2); rx -= (gap + 6);
-                int lx = _leftBrand.Right + 14;
-                _txtSearch.SetBounds(lx, y, Math.Max(140, rx - lx), 28);
-            }
-            else
-            {
-                if (_header.Height != 90) _header.Height = 90;
-                int y1 = 13, rx = w - pad;
-                rx -= _btnTheme.Width; _btnTheme.Location = new Point(rx, y1); rx -= gap;
-                rx -= _btnSys.Width; _btnSys.Location = new Point(rx, y1); rx -= gap;
-                rx -= _btnRescan.Width; _btnRescan.Location = new Point(rx, y1); rx -= gap;
-                rx -= _cmbDrive.Width; _cmbDrive.Location = new Point(rx, y1 + 2);
-                _txtSearch.SetBounds(pad, 52, Math.Max(200, w - pad * 2), 28);
-            }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
             // Responsive wrapping category tabs
-            int cx = pad, cy = 4, rowH = 30;
+            int cx = pad, cy = 4, rowH = 35;
             for (int i = 0; i < _catBtns.Count; i++)
             {
                 AkButton b = _catBtns[i];
-                if (cx > pad && cx + b.Width > w - pad) { cx = pad; cy += rowH + 2; }
-                b.SetBounds(cx, cy, b.Width, 28);
+                b.Width=(int)_categoryWidths[i]-(w<760?8:0);
+                b.SetBounds(cx, cy, b.Width, 33);
                 cx += b.Width + 4;
             }
             int needH = cy + rowH + 4;
             if (_catBar.Height != needH) _catBar.Height = needH;
             if (_lblCredit != null) _lblCredit.Visible = (w >= 700);
         }
-
+        private readonly List<int> _categoryWidths=new List<int>();
         private void AddCatPill(Control parent, string label, bool useCat, FileCat cat, int w)
         {
             AkButton b = MkPill(label, w, AkKind.Tab, AkIcon.None, delegate
@@ -913,7 +953,7 @@ namespace NillySearchPro
                 RunFilterAndSort();
             });
             b.Tag = new KeyValuePair<bool, FileCat>(useCat, cat);
-            _catBtns.Add(b);
+            _categoryWidths.Add(w); _catBtns.Add(b);
             parent.Controls.Add(b);
         }
 
@@ -931,12 +971,12 @@ namespace NillySearchPro
         public void ApplyTheme()
         {
             Native.SetDarkTitlebar(Handle, _dark);
-            Color bgMain = _dark ? Color.FromArgb(29, 31, 32) : Color.FromArgb(248, 249, 250);
-            Color bgTop = _dark ? Color.FromArgb(34, 36, 38) : Color.White;
-            Color bgWell = _dark ? Color.FromArgb(24, 26, 27) : Color.White;
-            Color bgBar = _dark ? Color.FromArgb(31, 33, 35) : Color.FromArgb(242, 244, 247);
+            Color bgMain = _dark ? Color.FromArgb(20, 21, 25) : Color.FromArgb(248, 249, 250);
+            Color bgTop = _dark ? Color.FromArgb(30, 32, 39) : Color.White;
+            Color bgWell = _dark ? Color.FromArgb(20, 21, 25) : Color.White;
+            Color bgBar = _dark ? Color.FromArgb(26, 27, 33) : Color.FromArgb(242, 244, 247);
             Color fgMain = _dark ? Color.FromArgb(242, 244, 247) : Color.FromArgb(26, 29, 33);
-            Color fgMuted = _dark ? Color.FromArgb(154, 160, 168) : Color.FromArgb(95, 104, 116);
+            Color fgMuted = _dark ? Color.FromArgb(166, 177, 196) : Color.FromArgb(95, 104, 116);
 
             BackColor = bgMain;
             _header.BackColor = bgTop;
@@ -949,10 +989,10 @@ namespace NillySearchPro
             _cmbDrive.BackColor = _dark ? Color.FromArgb(39, 41, 43) : Color.White;
             _cmbDrive.ForeColor = fgMain;
 
-            _lblTitle.ForeColor = fgMain;
-            _lblSub.ForeColor = fgMuted;
+            SetPalette(); _noHits.ForeColor=Muted;_noHits.BackColor=bgWell;
+
             _lblStatus.ForeColor = fgMuted;
-            _lblCredit.ForeColor = Color.FromArgb(252, 150, 31);
+            _lblCredit.ForeColor=Muted;
             _btnTheme.Icon = _dark ? AkIcon.Sun : AkIcon.Moon;
 
             StyleTopButtons();
@@ -967,7 +1007,7 @@ namespace NillySearchPro
         {
             _btnTheme.Dark = _dark; _btnTheme.Invalidate();
             _btnRescan.Dark = _dark; _btnRescan.Invalidate();
-            _btnSys.Dark = _dark; _btnSys.Active = _includeSystem; _btnSys.Invalidate();
+            _btnSys.Dark=_dark; _btnSys.Active=_includeSystem;_btnSys.Kind=_includeSystem?AkKind.AccentOutline:AkKind.Secondary;_btnSys.Invalidate();
         }
 
         private void StyleCatPills()
@@ -984,44 +1024,46 @@ namespace NillySearchPro
 
         private void LoadCacheAndScanAsync()
         {
-            Thread th = new Thread(delegate()
+            if(!_signed || !string.IsNullOrEmpty(_folderScope)){StartDriveScanAsync();return;}
+            _driveButton.Enabled=_btnSys.Enabled=_btnRescan.Enabled=false; _loading=true;
+            Thread th=new Thread(delegate()
             {
                 Stopwatch sw = Stopwatch.StartNew();
-                SearchIndex cached = SearchIndex.LoadCache(SearchIndex.CacheFilePath);
+                SearchIndex cached = Profile.LoadIndex(_includeSystem);
                 if (cached != null && cached.Items.Count > 0)
                 {
                     try
                     {
                         BeginInvoke((Action)delegate
                         {
-                            _index = cached;
+                            _loading=false;_index = cached;
                             RunFilterAndSort();
-                            _lblStatus.Text = string.Format("Φορτώθηκαν {0:N0} στοιχεία από cache σε {1} ms · ανανέωση…", cached.Items.Count, sw.ElapsedMilliseconds);
+                            _lblStatus.Text = string.Format("Φορτώθηκαν {0:N0} στοιχεία από το ευρετήριο σε {1} ms · ανανέωση…", cached.Items.Count, sw.ElapsedMilliseconds);
                             StartDriveScanAsync();
                         });
                         return;
                     }
                     catch { }
                 }
-                try { BeginInvoke((Action)delegate { StartDriveScanAsync(); }); } catch { }
+                try { BeginInvoke((Action)delegate { _loading=false;StartDriveScanAsync(); }); } catch { }
             });
             th.IsBackground = true;
             th.Start();
         }
-
+        private bool _loading,_removable; private readonly HashSet<string> _external=new HashSet<string>();
         private void StartDriveScanAsync()
         {
-            if (_scanning) return;
+            if (_scanning||_loading||_cancelScan||IsDisposed) return;
             _scanning = true;
             _cancelScan = false;
-            _btnRescan.Enabled = false;
-            _lblStatus.Text = "Γρήγορη Win32 σάρωση δίσκων...";
+            _driveButton.Enabled=_btnSys.Enabled=_btnRescan.Enabled = false;
+            _noHits.Visible=false; _lblStatus.Text="Αναζήτηση αρχείων…";
 
             bool incSys = _includeSystem;
             List<string> roots = new List<string>();
-            if (!string.IsNullOrEmpty(_folderScope) && Directory.Exists(_folderScope))
+            if(_removable)roots.Add(_driveScope); else if (!string.IsNullOrEmpty(_folderScope))
             {
-                roots.Add(_folderScope.TrimEnd('\\'));
+                roots.Add(_folderScope);
             }
             else
             {
@@ -1036,28 +1078,28 @@ namespace NillySearchPro
                 if (roots.Count == 0) roots.Add(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             }
 
-            Thread th = new Thread(delegate()
+            bool cacheable=_signed && !_removable && string.IsNullOrEmpty(_folderScope); Thread th = new Thread(delegate()
             {
                 Stopwatch sw = Stopwatch.StartNew();
                 SearchIndex fresh = SearchIndex.ScanRoots(roots.ToArray(), incSys,
                     delegate { return _cancelScan; },
                     delegate(int cnt, string cur)
                     {
-                        try { BeginInvoke((Action)delegate { _lblStatus.Text = string.Format("Σάρωση: {0:N0} αρχεία… ({1})", cnt, cur); }); } catch { }
+                        try { BeginInvoke((Action)delegate { if(_cancelScan)return; _lblStatus.Text = string.Format("Σάρωση: {0:N0} αρχεία…", cnt, cur); }); } catch { }
                     });
                 sw.Stop();
-                if (!_cancelScan && fresh.Items.Count > 0 && string.IsNullOrEmpty(_folderScope))
-                    fresh.SaveCache(SearchIndex.CacheFilePath);
+                if (!_cancelScan && cacheable)
+                    Profile.SaveIndex(fresh,incSys);
                 try
                 {
                     BeginInvoke((Action)delegate
                     {
                         _scanning = false;
-                        _btnRescan.Enabled = true;
+                        _btnSys.Enabled=_btnRescan.Enabled = true; _driveButton.Enabled=string.IsNullOrEmpty(_folderScope);
                         if (_cancelScan) return;
                         _index = fresh;
                         RunFilterAndSort();
-                        _lblStatus.Text = string.Format("{0:N0} από {1:N0} στοιχεία · σάρωση σε {2:0.00} δευτ. · 0 MB idle RAM",
+                        _lblStatus.Text = string.Format("{0:N0} από {1:N0} στοιχεία · σάρωση σε {2:0.00} δευτ.",
                             _matches.Count, _index.Items.Count, sw.Elapsed.TotalSeconds);
                         Native.TrimWorkingSet();
                     });
@@ -1097,10 +1139,10 @@ namespace NillySearchPro
                     found.Add(i);
             }
 
-            _matches = found;
+            _list.SelectedIndices.Clear(); _matches = found;
             SortMatches();
             _list.VirtualListSize = _matches.Count;
-            _list.Invalidate();
+            _fitCols(null,EventArgs.Empty); _list.Invalidate();_noHits.Visible=!_scanning && _matches.Count==0;
             sw.Stop();
             if (!_scanning)
             {
@@ -1137,8 +1179,8 @@ namespace NillySearchPro
             }
             IndexedEntry ent = _index.Items[_matches[e.ItemIndex]];
             string dir = _index.Dirs[ent.DirIndex];
-            string icon = ent.Cat == FileCat.Folder ? "▸  " : "   ";
-            ListViewItem lvi = new ListViewItem(icon + ent.Name);
+            ListViewItem lvi = new ListViewItem(ent.Name);
+
             lvi.SubItems.Add(dir);
             lvi.SubItems.Add(ent.Size < 0 ? "Φάκελος" : FormatBytes(ent.Size));
             lvi.SubItems.Add(ent.LastWriteFileTime > 0 ? DateTime.FromFileTime(ent.LastWriteFileTime).ToString("dd/MM/yyyy HH:mm") : "—");
@@ -1334,6 +1376,7 @@ namespace NillySearchPro
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             _cancelScan = true;
+            if(_signed&&!Profile.ReloadProfile){SyncOptions();Profile.SaveSettings();}
             base.OnFormClosing(e);
         }
 
@@ -1343,7 +1386,10 @@ namespace NillySearchPro
             {
                 _cancelScan = true;
                 if (_debounce != null) { _debounce.Dispose(); _debounce = null; }
-                if (_logoBmp != null) { _logoBmp.Dispose(); _logoBmp = null; }
+                if(_list!=null && !_list.IsDisposed && _list.SmallImageList!=null)_list.SmallImageList.Dispose();
+                if(_cmbDrive!=null)_cmbDrive.Dispose();
+                if(Profile!=null)Profile.Dispose();
+                if(_sessionCheck!=null)_sessionCheck.Dispose();
             }
             base.Dispose(disposing);
         }
@@ -1362,7 +1408,18 @@ namespace NillySearchPro
                 return RunSmokeTest(args.Length > 1 ? args[1] : null, args.Length > 2 ? args[2] : null);
 
             string startDir = (args != null && args.Length > 0 && Directory.Exists(args[0])) ? args[0] : null;
-            Application.Run(SuiteUpdater.Attach(new MainForm(false, startDir), "nillysearch-pro", "NillySearch-Pro", "Install_NillySearchPro.ps1"));
+            bool reload;
+            do {
+                using(var window=new MainForm(false,startDir)){
+#if PREVIEW
+                    Application.Run(window);
+#else
+                    Application.Run(SuiteUpdater.Attach(window, "nillysearch-pro", "NillySearch-Pro", "Install_NillySearchPro.ps1"));
+#endif
+                    reload=window.ReloadProfile;
+                }
+                startDir=null;
+            }while(reload);
             return 0;
         }
 
@@ -1383,9 +1440,9 @@ namespace NillySearchPro
                 if (idx.Items.Count < 5) throw new InvalidOperationException("Expected >= 5 scanned items.");
 
                 // Test binary cache roundtrip
-                string cacheTmp = Path.Combine(temp, "test.bin");
-                idx.SaveCache(cacheTmp);
-                SearchIndex loaded = SearchIndex.LoadCache(cacheTmp);
+                SearchIndex loaded=SearchIndex.Decode(idx.Encode());
+
+
                 bool cacheOk = loaded != null && loaded.Items.Count == idx.Items.Count;
                 sb.AppendLine("CACHE_ROUNDTRIP_OK=" + cacheOk);
                 if (!cacheOk) throw new InvalidOperationException("Cache roundtrip mismatch.");
@@ -2171,7 +2228,7 @@ namespace NillySearchPro
             public void Show(AkButton anchor, string text)
             {
                 if (_anchor != null) Hide(_anchor);
-                _tip.BackColor = anchor.Dark ? System.Drawing.Color.FromArgb(34, 36, 38) : System.Drawing.Color.White;
+                _tip.BackColor = anchor.Dark ? System.Drawing.Color.FromArgb(30, 32, 39) : System.Drawing.Color.White;
                 _tip.ForeColor = anchor.Dark ? System.Drawing.Color.FromArgb(242, 244, 247) : System.Drawing.Color.FromArgb(26, 29, 33);
                 _anchor = anchor;
                 _shownAt = System.Environment.TickCount;
@@ -2216,7 +2273,7 @@ namespace NillySearchPro
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
 
-            System.Drawing.Color parentBg = Parent != null ? Parent.BackColor : (Dark ? System.Drawing.Color.FromArgb(29, 31, 32) : System.Drawing.Color.FromArgb(248, 249, 250));
+            System.Drawing.Color parentBg = Parent != null ? Parent.BackColor : (Dark ? System.Drawing.Color.FromArgb(20, 21, 25) : System.Drawing.Color.FromArgb(248, 249, 250));
             g.Clear(parentBg);
 
             System.Drawing.Color accent = Dark ? System.Drawing.Color.FromArgb(252, 150, 31) : System.Drawing.Color.FromArgb(224, 118, 12);
@@ -2226,7 +2283,7 @@ namespace NillySearchPro
             System.Drawing.Color border = Dark ? System.Drawing.Color.FromArgb(58, 62, 66) : System.Drawing.Color.FromArgb(210, 216, 224);
             System.Drawing.Color borderHov = Dark ? System.Drawing.Color.FromArgb(84, 89, 95) : System.Drawing.Color.FromArgb(176, 184, 196);
             System.Drawing.Color fgMain = Dark ? System.Drawing.Color.FromArgb(242, 244, 247) : System.Drawing.Color.FromArgb(26, 29, 33);
-            System.Drawing.Color fgMuted = Dark ? System.Drawing.Color.FromArgb(154, 160, 168) : System.Drawing.Color.FromArgb(95, 104, 116);
+            System.Drawing.Color fgMuted = Dark ? System.Drawing.Color.FromArgb(166, 177, 196) : System.Drawing.Color.FromArgb(95, 104, 116);
             System.Drawing.Color fgDis = Dark ? System.Drawing.Color.FromArgb(92, 97, 104) : System.Drawing.Color.FromArgb(170, 178, 188);
 
             bool en = Enabled;
